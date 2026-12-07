@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ระบบจองแผ่นป้าย</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600;700&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #edf0f4;
+  --surface: #ffffff;
+  --surface-2: #f5f7fa;
+  --ink: #18212c;
+  --muted: #566272;
+  --line: #d8dee6;
+  --accent: #2b4fa0;
+  --accent-ink: #ffffff;
+  --free-bg: #d3f1e1;
+  --free-line: #3aa874;
+  --free-ink: #0d5c38;
+  --booked-bg: #c73232;
+  --booked-line: #a62727;
+  --booked-ink: #ffffff;
+  --idle-bg: #e4e8ee;
+  --idle-ink: #7d8998;
+  --warn: #b7791f;
+  --qr-bg: #ffffff;
+  --qr-fg: #111827;
+  --scrim: rgba(12, 18, 26, 0.55);
+  --shadow: 0 1px 2px rgba(20, 30, 45, 0.06), 0 8px 24px rgba(20, 30, 45, 0.06);
+  --font-display: "Prompt", "IBM Plex Sans Thai", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e141b;
+    --surface: #161e28;
+    --surface-2: #1b2531;
+    --ink: #e7ecf2;
+    --muted: #9aa6b5;
+    --line: #2a3542;
+    --accent: #86a6ff;
+    --accent-ink: #0e141b;
+    --free-bg: #133a28;
+    --free-line: #2f9163;
+    --free-ink: #86e2b2;
+    --booked-bg: #b53a3c;
+    --booked-line: #d2585a;
+    --booked-ink: #ffffff;
+    --idle-bg: #212c39;
+    --idle-ink: #6f7c8c;
+    --warn: #f0b45a;
+    --scrim: rgba(0, 0, 0, 0.62);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; padding: 0;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+}
+img { max-width: 100%; }
+[hidden]:not([hidden=until-found i]) { display: none !important; }
+
+.wrap {
+  max-width: 1080px; margin-inline: auto; padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px;
+}
+
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.mark { position: relative; flex: none; width: 44px; height: 34px; border-radius: 7px; background: var(--accent); }
+.mark::before, .mark::after { content: ""; position: absolute; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--bg); }
+.mark::before { left: 6px; }
+.mark::after { right: 6px; }
+h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.45rem, 1.1rem + 1.6vw, 2rem); line-height: 1.2; text-wrap: balance; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+.toptools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sync {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  font-size: 0.82rem; color: var(--muted); white-space: nowrap;
+}
+.sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--idle-ink); }
+.sync[data-s="live"] i { background: var(--free-line); animation: beat 2.4s ease-in-out infinite; }
+.sync[data-s="syncing"] i, .sync[data-s="connecting"] i { background: var(--warn); }
+.sync[data-s="off"] i { background: var(--booked-bg); }
+.btn-sm { padding: 6px 12px; font-size: 0.82rem; border-radius: 999px; }
+.notice { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--warn); background: var(--surface); color: var(--ink); font-size: 0.9rem; }
+
+/* stats */
+.stats { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cell { padding: 14px 16px 12px; min-width: 0; }
+.cell + .cell { border-left: 1px solid var(--line); }
+.cell .k { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.85rem; line-height: 1.3; }
+.sw { flex: none; width: 10px; height: 10px; border-radius: 3px; border: 2px solid var(--line); }
+.sw.free { background: var(--free-bg); border-color: var(--free-line); }
+.sw.booked { background: var(--booked-bg); border-color: var(--booked-line); }
+.sw.all { background: var(--idle-bg); }
+.cell .v { margin-top: 4px; font-family: var(--font-num); font-weight: 600; font-size: clamp(1.6rem, 1.2rem + 2vw, 2.4rem); line-height: 1.1; display: inline-block; }
+.bar { height: 6px; background: var(--free-bg); }
+.bar span { display: block; height: 100%; width: 0; background: var(--booked-bg); transition: width 0.45s ease; }
+.barlabel { display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px 10px; color: var(--muted); font-size: 0.8rem; border-top: 1px solid var(--line); }
+.barlabel b { font-family: var(--font-num); font-weight: 600; color: var(--ink); }
+
+/* board */
+.board { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 16px; }
+.boardhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 14px; }
+h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 0.85rem; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 640px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .board { padding: 20px; } }
+@media (min-width: 900px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.tile {
+  position: relative; min-width: 0; min-height: 9.5rem; padding: 16px 12px 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  border: 2px solid var(--line); border-radius: 10px; font: inherit; cursor: pointer;
+  background: var(--idle-bg); color: var(--idle-ink);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tile::before, .tile::after { content: ""; position: absolute; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.3; }
+.tile::before { left: 8px; }
+.tile::after { right: 8px; }
+.num { font-family: var(--font-num); font-weight: 600; font-size: 1.3rem; line-height: 1.1; }
+.txt { flex: 1 1 auto; width: 100%; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.txt.empty { font-weight: 400; font-size: 0.85rem; opacity: 0.65; font-style: italic; }
+.lbl { margin-top: auto; padding: 1px 12px; border: 1px solid currentColor; border-radius: 999px; font-size: 0.78rem; line-height: 1.5; font-weight: 500; }
+.tile[data-st="free"] { background: var(--free-bg); border-color: var(--free-line); color: var(--free-ink); }
+.tile[data-st="free"]:not(:disabled):hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.tile[data-st="free"]:not(:disabled):active { transform: scale(0.98); }
+.tile[data-st="booked"] { background: var(--booked-bg); border-color: var(--booked-line); color: var(--booked-ink); }
+.tile[data-st="booked"]:not(:disabled):hover { transform: translateY(-2px); }
+.tile:disabled { cursor: not-allowed; }
+.tile[data-st="loading"] { animation: shimmer 1.4s ease-in-out infinite; cursor: progress; }
+.tile:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tile.pop { animation: pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.tile.flash { animation: flash 1.1s ease-out; }
+.v.bump { animation: bump 0.4s ease-out; }
+.foot { margin: 0; color: var(--muted); font-size: 0.82rem; }
+
+/* admin setup */
+.admin { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.admin > summary { cursor: pointer; padding: 14px 16px; font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; }
+.adminbody { padding: 0 16px 18px; display: flex; flex-direction: column; gap: 18px; }
+.sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sec h3 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.help { margin: 0; color: var(--muted); font-size: 0.84rem; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field label, .rows label { font-size: 0.86rem; color: var(--muted); }
+input[type="text"], input[type="url"], input[type="number"], input[type="password"] {
+  width: 100%; min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface-2); color: var(--ink); font: inherit;
+}
+input[type="number"] { max-width: 8rem; font-family: var(--font-num); }
+.rows { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.rows label { font-family: var(--font-num); font-weight: 600; color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.msg { font-size: 0.86rem; color: var(--muted); }
+.msg[data-k="ok"] { color: var(--free-ink); }
+.msg[data-k="error"] { color: var(--booked-bg); }
+.qrbox { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.qr { flex: none; width: 176px; height: 176px; border-radius: 10px; border: 1px solid var(--line); background: var(--qr-bg); display: grid; place-items: center; overflow: hidden; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.qr .hint { padding: 12px; color: var(--muted); font-size: 0.8rem; text-align: center; }
+.qr.big { width: min(78vw, 300px); height: min(78vw, 300px); margin: 0 auto 16px; }
+.qrinfo { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* buttons, toast, sheets */
+.btn { font: inherit; font-weight: 500; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.danger { background: var(--booked-bg); border-color: var(--booked-line); color: var(--booked-ink); }
+.btn:disabled { opacity: 0.6; cursor: progress; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 40;
+  max-width: calc(100% - 32px); display: flex; align-items: center; gap: 10px;
+  padding: 12px 18px; border-radius: 12px; background: var(--ink); color: var(--bg);
+  box-shadow: var(--shadow); font-size: 0.95rem; font-weight: 500;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--free-line); }
+.toast[data-k="warn"] i { background: var(--warn); }
+.toast[data-k="error"] i { background: var(--booked-line); }
+.scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); display: grid; place-items: center; padding: 16px; }
+.sheet { width: min(100%, 380px); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 20px; }
+.sheet h3 { margin: 0 0 12px; font-family: var(--font-display); font-size: 1.05rem; }
+.sheet p { margin: 0 0 16px; }
+.sheet .field { margin-bottom: 14px; }
+.sheet .row { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+@keyframes pop {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 var(--booked-line); }
+  35% { transform: scale(0.92); }
+  65% { transform: scale(1.04); box-shadow: 0 0 0 10px transparent; }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes flash { 0% { box-shadow: 0 0 0 0 var(--accent); transform: scale(1.03); } 100% { box-shadow: 0 0 0 10px transparent; transform: scale(1); } }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes shimmer { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"></div>
+      <div>
+        <h1>ระบบจองแผ่นป้าย</h1>
+        <p class="sub">เลือกแผ่นป้ายที่ว่างแล้วคลิกเพื่อจอง สถานะอัปเดตให้ทุกคนที่เปิดหน้านี้ทันที</p>
+      </div>
+    </div>
+    <div class="toptools">
+      <div class="sync" id="sync" data-s="connecting" role="status"><i></i><span id="syncText">กำลังเชื่อมต่อเซิร์ฟเวอร์…</span></div>
+      <button class="btn btn-sm" id="adminBtn" type="button">ผู้ดูแลระบบ</button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" role="status" hidden></div>
+
+  <section class="stats" aria-label="สรุปสถานะการจอง">
+    <div class="cells">
+      <div class="cell"><div class="k"><span class="sw all"></span>แผ่นป้ายทั้งหมด</div><div class="v" id="nTotal">–</div></div>
+      <div class="cell"><div class="k"><span class="sw booked"></span>จองแล้ว</div><div class="v" id="nBooked">–</div></div>
+      <div class="cell"><div class="k"><span class="sw free"></span>ยังว่าง</div><div class="v" id="nFree">–</div></div>
+    </div>
+    <div class="barlabel"><span>สัดส่วนที่จองแล้ว</span><b id="pct">–</b></div>
+    <div class="bar" aria-hidden="true"><span id="barFill"></span></div>
+  </section>
+
+  <section class="board" aria-label="แผนผังแผ่นป้าย">
+    <div class="boardhead">
+      <h2 id="rangeTitle">แผนผังแผ่นป้าย</h2>
+      <div class="legend" aria-label="คำอธิบายสี">
+        <span><i class="sw free"></i>สีเขียว = ว่าง</span>
+        <span><i class="sw booked"></i>สีแดง = จองแล้ว</span>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <p class="foot" id="foot"></p>
+
+  <details class="admin" id="admin" open hidden>
+    <summary>ตั้งค่าแผ่นป้ายและ QR Code (สำหรับผู้ดูแล)</summary>
+    <div class="adminbody">
+      <div class="sec">
+        <h3>จำนวนและข้อความบนแผ่นป้าย</h3>
+        <div class="field">
+          <label for="cfgCount">จำนวนแผ่นป้าย (1–50)</label>
+          <input id="cfgCount" type="number" min="1" max="50" step="1" inputmode="numeric">
+        </div>
+        <div class="rows" id="cfgRows"></div>
+        <p class="help">ลดจำนวนแผ่นป้ายแล้ว ข้อความของแผ่นที่เกินจะถูกลบเมื่อบันทึก ส่วนการจองเดิมยังถูกเก็บไว้และกลับมาแสดงเมื่อเพิ่มจำนวนอีกครั้ง</p>
+        <div class="actions">
+          <button class="btn primary" id="cfgSave" type="button">บันทึกการตั้งค่า</button>
+          <span class="msg" id="cfgMsg" role="status"></span>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>QR Code สำหรับให้ผู้อื่นเข้ามาจอง</h3>
+        <div class="field">
+          <label for="cfgUrl">ลิงก์ของหน้านี้</label>
+          <input id="cfgUrl" type="url" placeholder="https://your-domain.com" autocomplete="off">
+        </div>
+        <div class="qrbox">
+          <div class="qr" id="qrSmall" aria-label="QR Code"></div>
+          <div class="qrinfo">
+            <p class="help">กดปุ่ม "ใช้ลิงก์หน้านี้" เพื่อดึง URL ปัจจุบันมาสร้าง QR Code หรือวางลิงก์สาธารณะแล้วกด "บันทึกการตั้งค่า"</p>
+            <div class="actions">
+              <button class="btn" id="qrUseCurrent" type="button">ใช้ลิงก์หน้านี้</button>
+              <button class="btn" id="qrCopy" type="button">คัดลอกลิงก์</button>
+              <button class="btn" id="qrOpen" type="button">แสดง QR ขนาดใหญ่</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </details>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><i></i><span id="toastText"></span></div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetText">
+    <p id="sheetText"></p>
+    <div class="row">
+      <button class="btn" id="sheetCancel" type="button">ยกเลิก</button>
+      <button class="btn danger" id="sheetOk" type="button">ปล่อยให้ว่าง</button>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="qrScrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+    <p id="qrTitle">สแกนเพื่อเปิดระบบจองแผ่นป้าย</p>
+    <div class="qr big" id="qrBig" aria-label="QR Code ขนาดใหญ่"></div>
+    <div class="row"><button class="btn" id="qrClose" type="button">ปิด</button></div>
+  </div>
+</div>
+
+<div class="scrim" id="loginScrim" hidden>
+  <form class="sheet" id="loginForm" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <h3 id="loginTitle">เข้าสู่ระบบผู้ดูแล</h3>
+    <div class="field">
+      <label for="loginPass">รหัสผ่านผู้ดูแล</label>
+      <input id="loginPass" type="password" autocomplete="current-password" required>
+    </div>
+    <p class="msg" id="loginErr" data-k="error" hidden></p>
+    <div class="row">
+      <button class="btn" id="loginCancel" type="button">ยกเลิก</button>
+      <button class="btn primary" id="loginSubmit" type="submit">เข้าสู่ระบบ</button>
+    </div>
+  </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(function () {
+  "use strict";
+  var DEFAULT_COUNT = 7, MAX_COUNT = 50, MAX_TEXT = 80;
+  var $ = function (id) { return document.getElementById(id); };
+  var grid = $("grid"), tiles = {};
+
+  var state = {
+    ready: false, lost: false,
+    booked: new Map(), pending: new Set(),
+    isAdmin: false,
+    count: DEFAULT_COUNT, texts: {}, shareUrl: "", ids: []
+  };
+  var draft = { count: DEFAULT_COUNT, texts: {}, shareUrl: "" };
+  var dirty = false;
+  var firstSync = true;
+
+  function idList(n) { var a = []; for (var i = 1; i <= n; i++) a.push(String(i).padStart(3, "0")); return a; }
+  function clampCount(v) { var n = Math.round(Number(v)); if (!isFinite(n)) return null; return Math.min(MAX_COUNT, Math.max(1, n)); }
+
+  var toastTimer;
+  function toast(msg, kind) {
+    var t = $("toast");
+    $("toastText").textContent = msg;
+    t.dataset.k = kind || "ok";
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 3200);
+  }
+  function setSync(kind, text) { $("sync").dataset.s = kind; $("syncText").textContent = text; }
+  function notice(msg) { var n = $("notice"); if (!msg) { n.hidden = true; return; } n.textContent = msg; n.hidden = false; }
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function setNum(el, v) {
+    var t = String(v);
+    if (el.textContent === t) return;
+    var had = el.textContent !== "–";
+    el.textContent = t;
+    if (had) restart(el, "bump");
+  }
+  ["nBooked", "nFree"].forEach(function (k) {
+    $(k).addEventListener("animationend", function () { $(k).classList.remove("bump"); });
+  });
+
+  function updateAdminUI() {
+    $("admin").hidden = !state.isAdmin;
+    $("adminBtn").textContent = state.isAdmin ? "ออกจากโหมดผู้ดูแล" : "ผู้ดูแลระบบ";
+    $("foot").textContent = state.isAdmin
+      ? "สำหรับผู้ดูแล: คลิกแผ่นป้ายสีแดงเพื่อปล่อยให้กลับเป็นว่าง"
+      : "แผ่นป้ายที่จองแล้วจะกดซ้ำไม่ได้ หากจองผิดให้แจ้งผู้ดูแล";
+  }
+
+  /* ---------- tiles ---------- */
+  function buildTiles(count) {
+    if (state.ids.length === count && Object.keys(tiles).length === count) return;
+    grid.textContent = "";
+    tiles = {};
+    state.ids = idList(count);
+    state.ids.forEach(function (id) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tile";
+      b.dataset.id = id;
+      var n = document.createElement("span"); n.className = "num"; n.textContent = id;
+      var t = document.createElement("span"); t.className = "txt";
+      var l = document.createElement("span"); l.className = "lbl";
+      b.appendChild(n); b.appendChild(t); b.appendChild(l);
+      b.addEventListener("animationend", function () { b.classList.remove("pop", "flash"); });
+      grid.appendChild(b);
+      tiles[id] = b;
+    });
+  }
+
+  function paint() {
+    var ready = state.ready;
+    var booked = 0;
+    state.ids.forEach(function (id) {
+      var el = tiles[id];
+      if (!el) return;
+      var isBooked = state.booked.has(id) || state.pending.has(id);
+      if (isBooked) booked++;
+      var st = !ready ? "loading" : isBooked ? "booked" : "free";
+      var text = state.texts[id] || "";
+      var shown = text || (state.isAdmin ? "ยังไม่ได้ใส่ข้อความ" : "");
+      var txtEl = el.querySelector(".txt");
+      if (txtEl.textContent !== shown) txtEl.textContent = shown;
+      txtEl.classList.toggle("empty", !text);
+      txtEl.hidden = !shown;
+      var key = st + "|" + text;
+      if (el.dataset.key !== key) {
+        el.dataset.key = key;
+        el.dataset.st = st;
+        var word = st === "loading" ? "…" : isBooked ? "จองแล้ว" : "ว่าง";
+        el.querySelector(".lbl").textContent = word;
+        el.setAttribute("aria-label", "แผ่นป้ายหมายเลข " + id + (text ? " " + text : "") + (st === "loading" ? " กำลังโหลด" : " " + word));
+      }
+      el.disabled = state.lost || st === "loading" ||
+        (st === "booked" && (!state.isAdmin || state.pending.has(id)));
+    });
+    var total = state.ids.length;
+    $("nTotal").textContent = String(total);
+    $("rangeTitle").textContent = total > 1 ? "แผนผังแผ่นป้าย " + state.ids[0] + "–" + state.ids[total - 1] : "แผนผังแผ่นป้าย " + state.ids[0];
+    if (ready) {
+      setNum($("nBooked"), booked);
+      setNum($("nFree"), total - booked);
+      var pct = total ? Math.round((booked / total) * 100) : 0;
+      $("pct").textContent = pct + "%";
+      $("barFill").style.width = pct + "%";
+    }
+  }
+
+  function applySnapshot(data) {
+    var n = clampCount(data.count);
+    state.count = n === null ? DEFAULT_COUNT : n;
+    state.texts = data.texts && typeof data.texts === "object" ? data.texts : {};
+    state.shareUrl = typeof data.shareUrl === "string" ? data.shareUrl : "";
+    if (typeof data.isAdmin === "boolean") {
+      state.isAdmin = data.isAdmin;
+      updateAdminUI();
+    }
+
+    var next = new Map();
+    var rawBooked = data.booked && typeof data.booked === "object" ? data.booked : {};
+    Object.keys(rawBooked).forEach(function (id) {
+      if (rawBooked[id] && rawBooked[id].booked === true) next.set(id, rawBooked[id]);
+    });
+
+    buildTiles(state.count);
+    if (!firstSync) {
+      next.forEach(function (_, id) { if (tiles[id] && !state.booked.has(id) && !state.pending.has(id)) restart(tiles[id], "flash"); });
+      state.booked.forEach(function (_, id) { if (tiles[id] && !next.has(id)) restart(tiles[id], "flash"); });
+    }
+    firstSync = false;
+    state.booked = next;
+    state.ready = true;
+    state.lost = false;
+    notice("");
+    setSync("live", "เชื่อมต่อแล้ว · อัปเดตสด");
+    if (state.isAdmin && !dirty) loadDraft();
+    paint();
+  }
+
+  /* ---------- booking ---------- */
+  async function book(id) {
+    if (!state.ready || state.booked.has(id) || state.pending.has(id)) return;
+    state.pending.add(id);
+    restart(tiles[id], "pop");
+    paint();
+    try {
+      var res = await fetch("/api/plaques/" + encodeURIComponent(id) + "/book", {
+        method: "POST",
+        credentials: "same-origin"
+      });
+      var body = await res.json().catch(function () { return {}; });
+      if (res.status === 409) {
+        state.booked.set(id, { booked: true });
+        toast("แผ่นป้ายหมายเลข " + id + " ถูกจองไปแล้วโดยผู้ใช้อื่น", "warn");
+      } else if (!res.ok) {
+        toast(body.message || "จองหมายเลข " + id + " ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
+      } else {
+        state.booked.set(id, { booked: true, bookedAt: body.bookedAt });
+        toast("จองแผ่นป้ายหมายเลข " + id + " เรียบร้อยแล้ว", "ok");
+      }
+    } catch (e) {
+      toast("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่อีกครั้ง", "error");
+    } finally {
+      state.pending.delete(id);
+      paint();
+    }
+  }
+
+  var releaseId = null;
+  function askRelease(id) {
+    releaseId = id;
+    $("sheetText").textContent = "ปล่อยแผ่นป้ายหมายเลข " + id + " ให้กลับเป็นว่างหรือไม่";
+    $("scrim").hidden = false;
+    $("sheetCancel").focus();
+  }
+  function closeSheet() { $("scrim").hidden = true; releaseId = null; }
+  $("sheetCancel").addEventListener("click", closeSheet);
+  $("scrim").addEventListener("click", function (e) { if (e.target === $("scrim")) closeSheet(); });
+  $("sheetOk").addEventListener("click", async function () {
+    var id = releaseId; closeSheet();
+    if (!id) return;
+    try {
+      var res = await fetch("/api/admin/plaques/" + encodeURIComponent(id), {
+        method: "DELETE",
+        credentials: "same-origin"
+      });
+      if (res.status === 401) {
+        state.isAdmin = false; updateAdminUI(); paint();
+        toast("สิทธิ์ผู้ดูแลหมดอายุ กรุณาเข้าสู่ระบบใหม่", "warn");
+        return;
+      }
+      if (!res.ok) throw new Error();
+      state.booked.delete(id);
+      paint();
+      toast("ปล่อยแผ่นป้ายหมายเลข " + id + " ให้ว่างแล้ว", "ok");
+    } catch (e) {
+      toast("ปล่อยหมายเลข " + id + " ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
+    }
+  });
+
+  grid.addEventListener("click", function (e) {
+    var t = e.target.closest(".tile");
+    if (!t || t.disabled) return;
+    var id = t.dataset.id;
+    if (state.pending.has(id)) return;
+    if (state.booked.has(id)) { if (state.isAdmin) askRelease(id); return; }
+    book(id);
+  });
+
+  /* ---------- admin login/logout ---------- */
+  function openLogin() {
+    $("loginErr").hidden = true;
+    $("loginPass").value = "";
+    $("loginScrim").hidden = false;
+    $("loginPass").focus();
+  }
+  function closeLogin() { $("loginScrim").hidden = true; }
+
+  $("adminBtn").addEventListener("click", async function () {
+    if (!state.isAdmin) { openLogin(); return; }
+    await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" }).catch(function () {});
+    state.isAdmin = false;
+    dirty = false;
+    updateAdminUI();
+    paint();
+    toast("ออกจากโหมดผู้ดูแลแล้ว", "ok");
+  });
+  $("loginCancel").addEventListener("click", closeLogin);
+  $("loginScrim").addEventListener("click", function (e) { if (e.target === $("loginScrim")) closeLogin(); });
+  $("loginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var btn = $("loginSubmit"), err = $("loginErr");
+    btn.disabled = true; err.hidden = true;
+    try {
+      var res = await fetch("/api/admin/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: $("loginPass").value })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        err.textContent = data.message || "รหัสผ่านไม่ถูกต้อง";
+        err.hidden = false;
+        return;
+      }
+      state.isAdmin = true;
+      closeLogin();
+      updateAdminUI();
+      loadDraft();
+      paint();
+      toast("เข้าสู่ระบบผู้ดูแลแล้ว", "ok");
+    } catch (ex) {
+      err.textContent = "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้";
+      err.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (!$("scrim").hidden) closeSheet();
+    if (!$("qrScrim").hidden) $("qrScrim").hidden = true;
+    if (!$("loginScrim").hidden) closeLogin();
+  });
+
+  /* ---------- QR code ---------- */
+  function renderQr(host, url) {
+    host.textContent = "";
+    var hint = function (msg) { var d = document.createElement("div"); d.className = "hint"; d.textContent = msg; host.appendChild(d); };
+    if (!/^https?:\/\//i.test(url || "")) { hint("วางลิงก์ที่ขึ้นต้นด้วย http:// หรือ https:// เพื่อสร้าง QR Code"); return false; }
+    if (typeof window.qrcode !== "function") { hint("โหลดตัวสร้าง QR Code ไม่สำเร็จ"); return false; }
+    try {
+      var qr = window.qrcode(0, "M");
+      qr.addData(url);
+      qr.make();
+      var n = qr.getModuleCount(), q = 4, size = n + q * 2, d = "";
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) d += "M" + (c + q) + " " + (r + q) + "h1v1h-1z";
+      var NS = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", "0 0 " + size + " " + size);
+      svg.setAttribute("shape-rendering", "crispEdges");
+      svg.setAttribute("role", "img");
+      var bg = document.createElementNS(NS, "rect");
+      bg.setAttribute("width", size); bg.setAttribute("height", size); bg.setAttribute("fill", "var(--qr-bg)");
+      var p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d); p.setAttribute("fill", "var(--qr-fg)");
+      svg.appendChild(bg); svg.appendChild(p);
+      host.appendChild(svg);
+      return true;
+    } catch (e) {
+      hint("สร้าง QR Code ไม่ได้ ลิงก์อาจยาวเกินไป");
+      return false;
+    }
+  }
+  function currentUrl() { return $("cfgUrl").value.trim(); }
+  function refreshQr() { renderQr($("qrSmall"), currentUrl()); }
+
+  $("qrUseCurrent").addEventListener("click", function () {
+    $("cfgUrl").value = window.location.origin;
+    draft.shareUrl = $("cfgUrl").value;
+    refreshQr();
+    markDirty();
+  });
+  $("qrOpen").addEventListener("click", function () {
+    if (!renderQr($("qrBig"), currentUrl())) { toast("ยังไม่มีลิงก์ที่ใช้สร้าง QR Code", "warn"); return; }
+    $("qrScrim").hidden = false;
+    $("qrClose").focus();
+  });
+  $("qrClose").addEventListener("click", function () { $("qrScrim").hidden = true; });
+  $("qrScrim").addEventListener("click", function (e) { if (e.target === $("qrScrim")) $("qrScrim").hidden = true; });
+  $("qrCopy").addEventListener("click", function () {
+    var u = currentUrl();
+    if (!u) { toast("ยังไม่มีลิงก์ให้คัดลอก", "warn"); return; }
+    var fallback = function () { var i = $("cfgUrl"); i.focus(); i.select(); toast("เลือกลิงก์ไว้แล้ว กดคัดลอกด้วยเครื่องของคุณ", "warn"); };
+    try {
+      navigator.clipboard.writeText(u).then(function () { toast("คัดลอกลิงก์แล้ว", "ok"); }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  /* ---------- admin setup ---------- */
+  function msg(text, kind) { var m = $("cfgMsg"); m.textContent = text || ""; m.dataset.k = kind || ""; }
+  function markDirty() { dirty = true; msg("มีการแก้ไขที่ยังไม่ได้บันทึก"); }
+
+  function renderRows() {
+    var host = $("cfgRows");
+    host.textContent = "";
+    idList(draft.count).forEach(function (id) {
+      var lab = document.createElement("label"); lab.htmlFor = "cfg-" + id; lab.textContent = id;
+      var inp = document.createElement("input");
+      inp.id = "cfg-" + id; inp.type = "text"; inp.maxLength = MAX_TEXT; inp.autocomplete = "off";
+      inp.placeholder = "ข้อความบนแผ่นป้าย " + id;
+      inp.value = draft.texts[id] || "";
+      inp.addEventListener("input", function () { draft.texts[id] = inp.value; markDirty(); });
+      host.appendChild(lab); host.appendChild(inp);
+    });
+  }
+  function loadDraft() {
+    draft.count = state.count;
+    draft.texts = Object.assign({}, state.texts);
+    draft.shareUrl = state.shareUrl || window.location.origin;
+    $("cfgCount").value = String(draft.count);
+    $("cfgUrl").value = draft.shareUrl;
+    renderRows();
+    refreshQr();
+  }
+  $("cfgCount").addEventListener("change", function () {
+    var n = clampCount($("cfgCount").value);
+    if (n === null) { $("cfgCount").value = String(draft.count); return; }
+    $("cfgCount").value = String(n);
+    if (n !== draft.count) { draft.count = n; renderRows(); markDirty(); }
+  });
+  $("cfgUrl").addEventListener("input", function () { draft.shareUrl = $("cfgUrl").value; refreshQr(); markDirty(); });
+
+  $("cfgSave").addEventListener("click", async function () {
+    if (!state.isAdmin) return;
+    var n = clampCount($("cfgCount").value);
+    if (n === null) { msg("กรอกจำนวนแผ่นป้ายเป็นตัวเลข 1–50", "error"); return; }
+    var url = currentUrl();
+    if (url && !/^https?:\/\//i.test(url)) { msg("ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://", "error"); return; }
+    draft.count = n;
+    var texts = {};
+    idList(n).forEach(function (id) {
+      var t = String(draft.texts[id] || "").trim().slice(0, MAX_TEXT);
+      if (t) texts[id] = t;
+    });
+    var btn = $("cfgSave");
+    btn.disabled = true; msg("กำลังบันทึก…");
+    try {
+      var res = await fetch("/api/admin/config", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ count: n, texts: texts, shareUrl: url })
+      });
+      var body = await res.json().catch(function () { return {}; });
+      if (res.status === 401) {
+        state.isAdmin = false; updateAdminUI(); paint();
+        msg("สิทธิ์ผู้ดูแลหมดอายุ กรุณาเข้าสู่ระบบใหม่", "error");
+        return;
+      }
+      if (!res.ok) {
+        msg(body.message || "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
+        return;
+      }
+      dirty = false;
+      msg("บันทึกแล้ว", "ok");
+      toast("บันทึกการตั้งค่าแล้ว", "ok");
+    } catch (e) {
+      msg("บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  /* ---------- init & real-time SSE ---------- */
+  async function init() {
+    buildTiles(DEFAULT_COUNT);
+    updateAdminUI();
+    paint();
+    setSync("connecting", "กำลังเชื่อมต่อเซิร์ฟเวอร์…");
+
+    try {
+      var res = await fetch("/api/state", { credentials: "same-origin" });
+      if (!res.ok) throw new Error();
+      var data = await res.json();
+      applySnapshot(data);
+    } catch (e) {
+      setSync("off", "เชื่อมต่อไม่ได้");
+      notice("ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กำลังรอการเชื่อมต่อใหม่…");
+    }
+
+    var es = new EventSource("/api/events");
+    es.addEventListener("state", function (ev) {
+      try {
+        applySnapshot(JSON.parse(ev.data));
+      } catch (e) {}
+    });
+    es.onerror = function () {
+      setSync("syncing", "กำลังเชื่อมต่อใหม่…");
+    };
+  }
+  init();
+})();
+</script>
+</body>
+</html>
